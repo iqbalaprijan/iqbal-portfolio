@@ -978,6 +978,19 @@
       cursor:default;
     }
 
+    .project-viewer-status{
+      position:absolute;
+      z-index:2;
+      padding:12px 18px;
+      max-width:90%;
+      color:#fff;
+      background:rgba(25,25,27,.92);
+      border-radius:8px;
+      font:500 14px/1.5 Inter,sans-serif;
+      text-align:center;
+      pointer-events:none;
+    }
+    .project-viewer-status[hidden]{display:none}
     .project-viewer-stage.is-zoomed{cursor:grab}
     .project-viewer-stage.is-dragging{cursor:grabbing}
 
@@ -1316,7 +1329,7 @@
       <article class="project-card reveal">
         <div class="project-card-content">
           <div class="project-image">
-            <img src="./avo-lite-coming-soon-01.png" alt="AVO Lite, One-Time Purchase Conversion Experience" loading="lazy">
+            <img src="./avo-lite-coming-soon-01.png" alt="AVO Lite, One-Time Purchase Conversion Experience" loading="eager" decoding="async">
           </div>
           <h3>AVO Lite, One-Time Purchase Conversion Experience</h3>
           <div class="client">Client: Avonetiq</div>
@@ -1331,7 +1344,7 @@
       <article class="project-card reveal">
         <div class="project-card-content">
           <div class="project-image">
-            <img src="./sribu-discount-case-study-01.png" alt="Increase Daily TRX with the Gigs Discount feature for Freelancers" loading="lazy">
+            <img src="./sribu-discount-case-study-01.png" alt="Increase Daily TRX with the Gigs Discount feature for Freelancers" loading="eager" decoding="async">
           </div>
           <h3>Increase Daily TRX with the Gigs Discount feature for Freelancers</h3>
           <div class="client">Client: Sribu.com</div>
@@ -1346,7 +1359,7 @@
       <article class="project-card reveal">
         <div class="project-card-content">
           <div class="project-image">
-            <img src="./poolapack-checkout-flow-case-study-01.png" alt="Improve Flow and UX Writing on a Checkout Flow - Mobile Apps Poolapack (Pooler)" loading="lazy">
+            <img src="./poolapack-checkout-flow-case-study-01.png" alt="Improve Flow and UX Writing on a Checkout Flow - Mobile Apps Poolapack (Pooler)" loading="eager" decoding="async">
           </div>
           <h3>Improve Flow and UX Writing on a Checkout Flow - Mobile Apps Poolapack (Pooler)</h3>
           <div class="client">Client: Poolapack.com</div>
@@ -1361,7 +1374,7 @@
       <article class="project-card reveal">
         <div class="project-card-content">
           <div class="project-image">
-            <img src="./poolapack-buyer-redesign-case-study-01.png" alt="Increase Daily TRX with the Gigs Discount feature for Freelancers" loading="lazy">
+            <img src="./poolapack-buyer-redesign-case-study-01.png" alt="Increase Daily TRX with the Gigs Discount feature for Freelancers" loading="eager" decoding="async">
           </div>
           <h3>Redesign Mobile Apps Poolapack - Pooler (Buyer)</h3>
           <div class="client">Client: Poolapack.com</div>
@@ -1376,7 +1389,7 @@
       <article class="project-card reveal">
         <div class="project-card-content">
           <div class="project-image">
-            <img src="./kasir-bersih-case-study-01.png" alt="Improve Flow and UX Writing on a Checkout Flow - Mobile Apps Poolapack (Pooler)" loading="lazy">
+            <img src="./kasir-bersih-case-study-01.png" alt="Improve Flow and UX Writing on a Checkout Flow - Mobile Apps Poolapack (Pooler)" loading="eager" decoding="async">
           </div>
           <h3>Kasir Bersih Laundry Mobile Apps Design</h3>
           <div class="client">Client: Kasir Bersih.com</div>
@@ -1391,7 +1404,7 @@
       <article class="project-card reveal">
         <div class="project-card-content">
           <div class="project-image">
-            <img src="./showcase-project-01.png" alt="Showcase Projects" loading="lazy">
+            <img src="./showcase-project-01.png" alt="Showcase Projects" loading="eager" decoding="async">
           </div>
           <h3>Showcase Projects</h3>
           <div class="client">Selected Client Projects</div>
@@ -1432,8 +1445,9 @@
 
     <div class="project-viewer-stage" id="projectViewerStage">
       <div class="project-viewer-image-wrap" id="projectViewerImageWrap">
-        <img class="project-viewer-image" id="projectViewerImage" src="" alt="">
+        <img class="project-viewer-image" id="projectViewerImage" decoding="async" alt="">
       </div>
+      <div class="project-viewer-status" id="projectViewerStatus" role="status" aria-live="polite" hidden></div>
     </div>
 
     <button class="project-viewer-nav project-viewer-next" type="button" id="projectViewerNext" aria-label="Next slide">
@@ -1781,13 +1795,13 @@
 
 
   // Best Work full-screen project viewer.
-  // For now every card uses its current cover image as slide 1.
-  // When the real case-study slides are provided, replace each `slides` array below.
+  // Full case-study slides. Preload only adjacent images, not the entire deck.
   (() => {
     const viewer = document.getElementById('projectViewer');
     if (!viewer) return;
 
     const image = document.getElementById('projectViewerImage');
+    const status = document.getElementById('projectViewerStatus');
     const imageWrap = document.getElementById('projectViewerImageWrap');
     const stage = document.getElementById('projectViewerStage');
     const counter = document.getElementById('projectViewerCounter');
@@ -1995,6 +2009,31 @@
       applyTransform();
     }
 
+    const slidePreloads = new Map();
+
+    function preloadAdjacentSlides(){
+      if (navigator.connection?.saveData) return;
+      const slides = currentProject().slides;
+      for (const index of [activeSlide + 1, activeSlide - 1]){
+        const path = slides[index];
+        if (!path || slidePreloads.has(path)) continue;
+        const preload = new Image();
+        preload.decoding = 'async';
+        preload.fetchPriority = 'low';
+        preload.onerror = () => slidePreloads.delete(path);
+        slidePreloads.set(path, preload);
+        preload.src = path;
+      }
+      while (slidePreloads.size > 4){
+        slidePreloads.delete(slidePreloads.keys().next().value);
+      }
+    }
+
+    function showSlideStatus(message){
+      status.textContent = message;
+      status.hidden = !message;
+    }
+
     function updateViewer(){
       const project = currentProject();
       const total = Math.max(project.slides.length, 1);
@@ -2005,11 +2044,31 @@
       title.textContent = project.title;
 
       if (project.slides.length){
-        image.src = project.slides[activeSlide];
+        const path = project.slides[activeSlide];
         image.alt = `${project.title} — slide ${activeSlide + 1} of ${total}`;
+        image.style.visibility = 'hidden';
+        showSlideStatus('Loading slide…');
+        const expectedURL = new URL(path, document.baseURI).href;
+        image.onload = () => {
+          if (image.src !== expectedURL || !image.naturalWidth) return;
+          image.style.visibility = 'visible';
+          showSlideStatus('');
+          preloadAdjacentSlides();
+        };
+        image.onerror = () => {
+          if (image.src !== expectedURL) return;
+          showSlideStatus('Unable to load this slide. Please check your connection and try again.');
+        };
+        image.src = path;
+        if (image.complete && image.naturalWidth && image.currentSrc === expectedURL){
+          image.onload();
+        }
       } else {
+        image.onload = null;
+        image.onerror = null;
         image.removeAttribute('src');
         image.alt = '';
+        showSlideStatus('No slides available.');
       }
 
       const atFirst = activeSlide <= 0;
@@ -2154,3 +2213,6 @@
 
 </script>
 </body></html>
+
+
+
